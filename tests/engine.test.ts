@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { signPayload, verifyHmacSignature } from "../dist/security/hmac.js";
 import { WalletLedgerEngine } from "../dist/ledger/wallet-engine.js";
 import { SportsbookRiskEngine } from "../dist/sportsbook/risk-engine.js";
+import { BonusWageringEngine } from "../dist/bonus/bonus-engine.js";
 import { createAppServer } from "../dist/server.js";
 
 test("HMAC signature verifies valid payload and rejects tampered or expired requests", () => {
@@ -174,6 +175,16 @@ test("HTTP server handles health, signed seamless callbacks, and rejects unsigne
     assert.equal(sim.ok, true);
     assert.equal(sim.result.spins, 2000);
     assert.ok(sim.result.observedRtpPercent > 20 && sim.result.observedRtpPercent < 250);
+
+    const docsRes = await fetch(`${base}/docs`);
+    assert.equal(docsRes.status, 200);
+    assert.ok((await docsRes.text()).includes("SwaggerUIBundle"));
+
+    const bonus = new BonusWageringEngine();
+    const grant = bonus.grantBonus("player_demo_1", 5000, 5);
+    assert.equal(grant.requiredTurnoverCents, 25000);
+    bonus.recordWager("player_demo_1", 25000);
+    assert.equal(bonus.getPlayerBonuses("player_demo_1")[0].status, "COMPLETED");
 
     const payload = JSON.stringify({
       transactionId: "http_tx_1",

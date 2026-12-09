@@ -1,20 +1,41 @@
-# iGaming Casino & Sportsbook Core (`Seamless Wallet + Ledger + Risk Engine`)
+# iGaming Casino & Sportsbook Core (`Seamless Wallet + Ledger + Bonus + Risk Engine`)
 
 [![CI](https://github.com/ByAladagli/igaming-casino-core/actions/workflows/ci.yml/badge.svg)](https://github.com/ByAladagli/igaming-casino-core/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-Production-grade **TypeScript B2B iGaming, Casino & Sportsbook Core Engine** with an **Interactive B2B Operator Console (`GET /`)**, **Docker support**, and **GitHub Actions CI**:
+Production-grade **TypeScript B2B iGaming, Casino & Sportsbook Core Engine** featuring an **Interactive B2B Operator Console (`GET /`)**, **Swagger UI (`GET /docs`)**, **Monte Carlo Slot RTP Simulator**, **Bonus Rollover Engine**, and **Docker** support.
 
-- **Idempotent Seamless Wallet & Double-Entry Ledger** (`BET`, `WIN`, `ROLLBACK`, `SPORTSBOOK_STAKE`, `SPORTSBOOK_PAYOUT`) — prevents double-charging or double-crediting on duplicate provider webhook retries.
-- **HMAC-SHA256 Webhook Security & Anti-Replay** (`crypto.timingSafeEqual` + timestamp skew validation).
-- **Multi-Provider Game Aggregator Adapter** (`Pragmatic Play`, `Evolution`, `BGaming`, `Turbo Games`, `Habanero`, `Spribe`) with signed launch session generation.
-- **Sportsbook Betslip & Risk Margin Engine** — live suspended-market rejection, combined odds calculation, max-payout liability cap, and `WON / LOST / VOID` settlement.
-- **Zero-Dependency Runtime & Full Automated Tests** — runs on Node.js 20+ with strict TypeScript (`tsc --noEmit`) and full integration tests (`node --test`).
+---
 
-> Built by **[Mehmet Hilmi Özkan](https://mehmethilmiozkan.com/tr)** — Need a full turnkey **Casino Platform, Sportsbook / Betting Software, Seamless Wallet API, or Back-Office KYC/Risk Panel**?
-> - **Casino Platform Software:** [mehmethilmiozkan.com/tr/hizmetler/casino-platformu-yazilimi](https://mehmethilmiozkan.com/tr/hizmetler/casino-platformu-yazilimi)
-> - **Sportsbook & Betting Software:** [mehmethilmiozkan.com/tr/hizmetler/bahis-platformu-yazilimi](https://mehmethilmiozkan.com/tr/hizmetler/bahis-platformu-yazilimi)
-> - **Turnkey iGaming Architecture & Quote:** [mehmethilmiozkan.com/tr/proje-teklifi/igaming](https://mehmethilmiozkan.com/tr/proje-teklifi/igaming)
+## Architecture Flow (Seamless Wallet & Sportsbook)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Player
+  participant Aggregator as Game Aggregator (Pragmatic / Evolution / BGaming)
+  participant API as iGaming Core API (/api/v1)
+  participant Ledger as Idempotent Double-Entry Ledger
+  participant Bonus as Bonus Rollover Engine
+
+  Player->>API: POST /api/v1/sessions/launch
+  API-->>Player: Signed Launch Token & URL
+  Aggregator->>API: POST /api/v1/callbacks/seamless (HMAC-SHA256 + Timestamp)
+  API->>Ledger: Process bet / win / rollback (Idempotent by transactionId)
+  Ledger->>Bonus: Record wager rollover progress
+  API-->>Aggregator: { ok: true, balanceCents, idempotentReplay }
+```
+
+---
+
+## Key Capabilities
+
+- **Idempotent Seamless Wallet & Double-Entry Ledger:** Prevents double-charging or double-crediting on duplicate provider webhook retries (`BET`, `WIN`, `ROLLBACK`, `SPORTSBOOK_STAKE`, `SPORTSBOOK_PAYOUT`).
+- **HMAC-SHA256 Webhook Security:** Constant-time signature verification (`crypto.timingSafeEqual`) + anti-replay timestamp skew window.
+- **Sportsbook Betslip & Risk Engine:** Rejects suspended markets (`MARKET_SUSPENDED`), enforces combined odds & max payout limits, and settles `WON / LOST / VOID`.
+- **Bonus & Wagering Rollover Engine:** Grants deposit bonuses (`rolloverMultiplier`) and automatically tracks turnover progress on every real bet.
+- **Monte Carlo Slot RTP Simulator:** Runs up to 500,000 weighted spins via `POST /api/v1/math/simulate` to verify observed RTP & hit frequency.
+- **Swagger UI & OpenAPI 3.0:** Interactive API docs at `/docs` and machine-readable spec at `/openapi.json`.
 
 ---
 
@@ -25,32 +46,24 @@ npm install
 npm run typecheck
 npm test
 npm start
+# Open http://127.0.0.1:4200 (Live B2B Console)
+# Open http://127.0.0.1:4200/docs (Swagger UI)
 ```
 
-## API Endpoints
+### Example cURL — Run 10,000-Spin Slot RTP Simulation
 
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/health` | Service health check |
-| `GET` | `/api/v1/catalog` | Normalized multi-provider game catalog |
-| `GET` | `/api/v1/wallet/:playerId` | Player wallet balance (`cents`) |
-| `GET` | `/api/v1/ledger/:playerId` | Immutable double-entry ledger history |
-| `POST` | `/api/v1/sessions/launch` | Generate signed game launch session |
-| `POST` | `/api/v1/callbacks/seamless` | HMAC-SHA256 verified `balance / bet / win / rollback` webhook |
-| `POST` | `/api/v1/sportsbook/bets` | Place sportsbook betslip with risk & market checks |
-| `POST` | `/api/v1/sportsbook/settle` | Settle betslip (`WON`, `LOST`, `VOID`) |
+```bash
+curl -s -X POST http://127.0.0.1:4200/api/v1/math/simulate \
+  -H "Content-Type: application/json" \
+  -d '{"spins":10000,"betPerSpinCents":100}'
+```
 
 ---
 
-## Türkçe Özet — Bahis & Casino Altyapısı
+## Turnkey B2B iGaming & Sportsbook Solutions
 
-Bu açık kaynak çekirdek; **casino sitesi yazılımı**, **spor bahis (bet) altyapısı**, **Seamless Wallet tek cüzdan API**, **HMAC-SHA256 webhook güvenliği** ve **çift taraflı finansal mutabakat (ledger)** mimarisini sıfır harici bağımlılıkla sunar.
+Built by **[Mehmet Hilmi Özkan](https://mehmethilmiozkan.com/tr)** — Need a full turnkey **Casino Platform, Sportsbook / Betting Software, Seamless Wallet API, or Back-Office KYC/Risk Panel**?
 
-### Özel Anahtar Teslim Bahis & Casino Platformu mu Arıyorsunuz?
-
-Hazır ve güvenlik açıklarıyla dolu kopya scriptler yerine; **Betradar canlı oran akışı**, **Pragmatic Play / Evolution / BGaming / Turbo Games / Habanero** entegrasyonları, **KYC & Back-Office Risk Yönetimi** ve **tam kaynak kod teslimi** ile kendi markanızı kurmak için:
-
-- 🌐 **Ana Sayfa:** [https://mehmethilmiozkan.com/tr](https://mehmethilmiozkan.com/tr)
-- 🎰 **Casino Sitesi Yazılımı:** [https://mehmethilmiozkan.com/tr/hizmetler/casino-platformu-yazilimi](https://mehmethilmiozkan.com/tr/hizmetler/casino-platformu-yazilimi)
-- ⚽ **Bahis & Bet Platformu Yazılımı:** [https://mehmethilmiozkan.com/tr/hizmetler/bahis-platformu-yazilimi](https://mehmethilmiozkan.com/tr/hizmetler/bahis-platformu-yazilimi)
-- 📋 **Hemen iGaming Proje Teklifi Al:** [https://mehmethilmiozkan.com/tr/proje-teklifi/igaming](https://mehmethilmiozkan.com/tr/proje-teklifi/igaming)
+- 🎰 **Casino Sitesi Yazılımı:** [mehmethilmiozkan.com/tr/hizmetler/casino-platformu-yazilimi](https://mehmethilmiozkan.com/tr/hizmetler/casino-platformu-yazilimi)
+- ⚽ **Bahis & Bet Platformu Yazılımı:** [mehmethilmiozkan.com/tr/hizmetler/bahis-platformu-yazilimi](https://mehmethilmiozkan.com/tr/hizmetler/bahis-platformu-yazilimi)
+- 📋 **Hemen iGaming Teklifi Al:** [mehmethilmiozkan.com/tr/proje-teklifi/igaming](https://mehmethilmiozkan.com/tr/proje-teklifi/igaming)

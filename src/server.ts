@@ -7,6 +7,7 @@ import { CATALOG, GameAggregator } from "./providers/aggregator.js";
 import { SportsbookRiskEngine } from "./sportsbook/risk-engine.js";
 import { simulateSlotSpins } from "./math/rtp-simulator.js";
 import { buildOpenApiSpec } from "./openapi.js";
+import { BonusWageringEngine } from "./bonus/bonus-engine.js";
 import type { Currency, OddsSelection, ProviderCode, SeamlessTransactionRequest } from "./types.js";
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -31,6 +32,7 @@ export function createAppServer(options?: { webhookSecret?: string }) {
   const ledger = new WalletLedgerEngine();
   const aggregator = new GameAggregator();
   const sportsbook = new SportsbookRiskEngine(ledger);
+  const bonusEngine = new BonusWageringEngine();
 
   // Seed a demo player for quick local evaluation
   ledger.ensureWallet("player_demo_1", "TRY", 1_000_000);
@@ -56,6 +58,27 @@ export function createAppServer(options?: { webhookSecret?: string }) {
 
     if (method === "GET" && path === "/openapi.json") {
       return sendJson(res, 200, buildOpenApiSpec());
+    }
+
+    if (method === "GET" && path === "/docs") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(`<!doctype html><html><head><meta charset="utf-8"><title>API Docs — iGaming Core</title><link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css"></head><body><div id="swagger-ui"></div><script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script><script>SwaggerUIBundle({url:"/openapi.json",dom_id:"#swagger-ui"});</script></body></html>`);
+    }
+
+    if (method === "POST" && path === "/api/v1/bonuses/grant") {
+      try {
+        const body = JSON.parse(await readBody(req)) as { playerId?: string; amountCents?: number; rolloverMultiplier?: number };
+        if (!body.playerId || !body.amountCents) return sendJson(res, 400, { ok: false, error: "MISSING_FIELDS" });
+        const grant = bonusEngine.grantBonus(body.playerId, body.amountCents, body.rolloverMultiplier ?? 10);
+        return sendJson(res, 200, { ok: true, bonus: grant });
+      } catch (e) {
+        return sendJson(res, 400, { ok: false, error: (e as Error).message });
+      }
+    }
+
+    if (method === "GET" && path.startsWith("/api/v1/bonuses/")) {
+      const playerId = decodeURIComponent(path.slice("/api/v1/bonuses/".length));
+      return sendJson(res, 200, { ok: true, bonuses: bonusEngine.getPlayerBonuses(playerId) });
     }
 
     if (method === "POST" && path === "/api/v1/math/simulate") {
@@ -124,6 +147,9 @@ export function createAppServer(options?: { webhookSecret?: string }) {
       try {
         const tx = JSON.parse(raw) as SeamlessTransactionRequest;
         const result = ledger.processSeamless(tx);
+        if (result.ok && !result.idempotentReplay && tx.action === "bet") {
+          bonusEngine.recordWager(tx.playerId, tx.amountCents);
+        }
         return sendJson(res, result.ok ? 200 : 422, result);
       } catch {
         return sendJson(res, 400, { ok: false, error: "INVALID_JSON" });
