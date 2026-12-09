@@ -1,4 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { verifyHmacSignature } from "./security/hmac.js";
 import { WalletLedgerEngine } from "./ledger/wallet-engine.js";
 import { CATALOG, GameAggregator } from "./providers/aggregator.js";
@@ -35,6 +37,16 @@ export function createAppServer(options?: { webhookSecret?: string }) {
     const method = req.method ?? "GET";
     const url = new URL(req.url ?? "/", "http://localhost");
     const path = url.pathname;
+
+    if (method === "GET" && (path === "/" || path === "/index.html")) {
+      try {
+        const html = readFileSync(join(process.cwd(), "public", "index.html"), "utf8");
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+        return res.end(html);
+      } catch {
+        return sendJson(res, 200, { ok: true, service: "igaming-casino-core" });
+      }
+    }
 
     if (method === "GET" && path === "/health") {
       return sendJson(res, 200, { ok: true, service: "igaming-casino-core" });

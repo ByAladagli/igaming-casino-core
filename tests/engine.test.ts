@@ -154,6 +154,11 @@ test("HTTP server handles health, signed seamless callbacks, and rejects unsigne
   const base = `http://127.0.0.1:${addr.port}`;
 
   try {
+    const uiRes = await fetch(`${base}/`);
+    assert.equal(uiRes.status, 200);
+    const uiHtml = await uiRes.text();
+    assert.ok(uiHtml.includes("iGaming Casino"));
+
     const health = await fetch(`${base}/health`).then((r) => r.json() as Promise<{ ok: boolean }>);
     assert.equal(health.ok, true);
 

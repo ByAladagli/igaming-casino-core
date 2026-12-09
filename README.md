@@ -1,6 +1,9 @@
 # iGaming Casino & Sportsbook Core (`Seamless Wallet + Ledger + Risk Engine`)
 
-Production-grade **TypeScript B2B iGaming, Casino & Sportsbook Core Engine** featuring:
+[![CI](https://github.com/ByAladagli/igaming-casino-core/actions/workflows/ci.yml/badge.svg)](https://github.com/ByAladagli/igaming-casino-core/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+
+Production-grade **TypeScript B2B iGaming, Casino & Sportsbook Core Engine** with an **Interactive B2B Operator Console (`GET /`)**, **Docker support**, and **GitHub Actions CI**:
 
 - **Idempotent Seamless Wallet & Double-Entry Ledger** (`BET`, `WIN`, `ROLLBACK`, `SPORTSBOOK_STAKE`, `SPORTSBOOK_PAYOUT`) — prevents double-charging or double-crediting on duplicate provider webhook retries.
 - **HMAC-SHA256 Webhook Security & Anti-Replay** (`crypto.timingSafeEqual` + timestamp skew validation).

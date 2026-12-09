@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>iGaming Casino &amp; Sportsbook Core — B2B Console</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#070b14;color:#f8fafc;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    .wrap{max-width:1100px;margin:0 auto;padding:24px 16px}
+    .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;border-bottom:1px solid #1e293b;padding-bottom:16px}
+    .badge{background:#1d4ed8;color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;font-family:ui-monospace,monospace}
+    .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+    .card{background:#0f172a;border:1px solid #1e293b;border-radius:14px;padding:16px}
+    .card h2{margin:0 0 10px;font-size:15px}
+    .bal{font-size:28px;font-weight:800;color:#34d399;font-family:ui-monospace,monospace}
+    .btn{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;margin:4px 4px 0 0}
+    .btn:hover{background:#3b82f6}
+    .btn.sec{background:#1e293b;border:1px solid #334155}
+    .log{margin-top:16px;background:#020617;border:1px solid #1e293b;border-radius:12px;padding:14px;font-family:ui-monospace,monospace;font-size:12px;color:#38bdf8;white-space:pre-wrap;max-height:280px;overflow:auto}
+    a{color:#60a5fa}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="head">
+      <div>
+        <span class="badge">B2B SEAMLESS WALLET &amp; LEDGER</span>
+        <h1 style="margin:8px 0 4px;font-size:22px">iGaming Casino &amp; Sportsbook Core</h1>
+        <p style="margin:0;font-size:13px;color:#94a3b8">Built by <a href="https://mehmethilmiozkan.com/tr/hizmetler/casino-platformu-yazilimi" target="_blank" rel="noopener">Mehmet Hilmi Özkan</a></p>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:12px;color:#94a3b8">Demo Player (<code>player_demo_1</code>)</div>
+        <div class="bal" id="bal">Loading...</div>
+      </div>
+    </header>
+    <div class="grid">
+      <section class="card">
+        <h2>1. Game Catalog &amp; Session Launch</h2>
+        <div id="games" style="font-size:13px;color:#cbd5e1"></div>
+        <button class="btn" id="btnLaunch" type="button">Launch Signed Session</button>
+      </section>
+      <section class="card">
+        <h2>2. Sportsbook Betslip &amp; Risk Engine</h2>
+        <p style="font-size:13px;color:#94a3b8;margin:0 0 10px">Stake 100.00 TRY @ 2.40 combined odds (Potential Payout: 240.00 TRY)</p>
+        <button class="btn" id="btnBet" type="button">Place Sportsbook Bet</button>
+        <button class="btn sec" id="btnSettle" type="button" disabled>Settle as WON</button>
+      </section>
+      <section class="card">
+        <h2>3. Double-Entry Ledger</h2>
+        <p style="font-size:13px;color:#94a3b8;margin:0 0 10px">Inspect immutable balance movements for <code>player_demo_1</code>.</p>
+        <button class="btn sec" id="btnLedger" type="button">Refresh Ledger</button>
+      </section>
+    </div>
+    <div class="log" id="log">Ready.</div>
+  </main>
+  <script>
+    const logEl = document.getElementById("log");
+    const balEl = document.getElementById("bal");
+    let lastBetId = null;
+    function log(msg, obj) { logEl.textContent = msg + (obj ? "\n" + JSON.stringify(obj, null, 2) : ""); }
+    async function refreshBalance() {
+      const r = await fetch("/api/v1/wallet/player_demo_1").then(x => x.json());
+      balEl.textContent = (r.wallet.balanceCents / 100).toFixed(2) + " " + r.wallet.currency;
+    }
+    async function loadCatalog() {
+      const r = await fetch("/api/v1/catalog").then(x => x.json());
+      document.getElementById("games").innerHTML = r.games.slice(0, 4).map(g => `<div>• <strong>${g.name}</strong> (${g.provider} · RTP ${g.rtp})</div>`).join("");
+    }
+    document.getElementById("btnLaunch").onclick = async () => {
+      const r = await fetch("/api/v1/sessions/launch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ playerId: "player_demo_1", provider: "pragmatic", gameId: "vs20olympx", currency: "TRY" }) }).then(x => x.json());
+      log("POST /api/v1/sessions/launch", r);
+    };
+    document.getElementById("btnBet").onclick = async () => {
+      const r = await fetch("/api/v1/sportsbook/bets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ playerId: "player_demo_1", stakeCents: 10000, currency: "TRY", selections: [{ matchId: "SL-1", market: "1X2", selection: "1", odds: 2.4, suspended: false }] }) }).then(x => x.json());
+      if (r.ok && r.bet) { lastBetId = r.bet.betId; document.getElementById("btnSettle").disabled = false; }
+      await refreshBalance();
+      log("POST /api/v1/sportsbook/bets", r);
+    };
+    document.getElementById("btnSettle").onclick = async () => {
+      if (!lastBetId) return;
+      const r = await fetch("/api/v1/sportsbook/settle", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ betId: lastBetId, outcome: "WON" }) }).then(x => x.json());
+      document.getElementById("btnSettle").disabled = true;
+      await refreshBalance();
+      log("POST /api/v1/sportsbook/settle", r);
+    };
+    document.getElementById("btnLedger").onclick = async () => {
+      const r = await fetch("/api/v1/ledger/player_demo_1").then(x => x.json());
+      log("GET /api/v1/ledger/player_demo_1", r);
+    };
+    refreshBalance();
+    loadCatalog();
+  </script>
+</body>
+</html>
