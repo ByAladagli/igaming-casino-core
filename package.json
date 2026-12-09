@@ -1,0 +1,37 @@
+{
+  "name": "igaming-casino-core",
+  "version": "1.0.0",
+  "description": "Production-ready B2B iGaming, Casino & Sportsbook Seamless Wallet, Double-Entry Ledger, HMAC Webhook Security & Risk Engine in TypeScript",
+  "type": "module",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/server.js",
+    "dev": "node --watch src/server.ts",
+    "test": "npm run build && node --test tests/engine.test.ts"
+  },
+  "keywords": [
+    "igaming",
+    "casino",
+    "sportsbook",
+    "betting",
+    "seamless-wallet",
+    "slot-api",
+    "pragmatic-play",
+    "evolution",
+    "betradar",
+    "ledger",
+    "typescript",
+    "b2b"
+  ],
+  "author": "Mehmet Hilmi Özkan <https://mehmethilmiozkan.com>",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

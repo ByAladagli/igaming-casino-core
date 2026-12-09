@@ -1,0 +1,157 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { verifyHmacSignature } from "./security/hmac.js";
+import { WalletLedgerEngine } from "./ledger/wallet-engine.js";
+import { CATALOG, GameAggregator } from "./providers/aggregator.js";
+import { SportsbookRiskEngine } from "./sportsbook/risk-engine.js";
+import type { Currency, OddsSelection, ProviderCode, SeamlessTransactionRequest } from "./types.js";
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+  res.end(JSON.stringify(body));
+}
+
+async function readBody(req: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+export function createAppServer(options?: { webhookSecret?: string }) {
+  const secret = options?.webhookSecret ?? process.env.WEBHOOK_SECRET ?? "dev_secret_change_in_prod";
+  const ledger = new WalletLedgerEngine();
+  const aggregator = new GameAggregator();
+  const sportsbook = new SportsbookRiskEngine(ledger);
+
+  // Seed a demo player for quick local evaluation
+  ledger.ensureWallet("player_demo_1", "TRY", 1_000_000);
+
+  const server = createServer(async (req, res) => {
+    const method = req.method ?? "GET";
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const path = url.pathname;
+
+    if (method === "GET" && path === "/health") {
+      return sendJson(res, 200, { ok: true, service: "igaming-casino-core" });
+    }
+
+    if (method === "GET" && path === "/api/v1/catalog") {
+      return sendJson(res, 200, { ok: true, games: CATALOG });
+    }
+
+    if (method === "GET" && path.startsWith("/api/v1/wallet/")) {
+      const playerId = decodeURIComponent(path.slice("/api/v1/wallet/".length));
+      if (!playerId) return sendJson(res, 400, { error: "PLAYER_ID_REQUIRED" });
+      return sendJson(res, 200, { ok: true, wallet: ledger.getBalance(playerId) });
+    }
+
+    if (method === "GET" && path.startsWith("/api/v1/ledger/")) {
+      const playerId = decodeURIComponent(path.slice("/api/v1/ledger/".length));
+      if (!playerId) return sendJson(res, 400, { error: "PLAYER_ID_REQUIRED" });
+      return sendJson(res, 200, { ok: true, entries: ledger.getLedger(playerId) });
+    }
+
+    if (method === "POST" && path === "/api/v1/sessions/launch") {
+      try {
+        const body = JSON.parse(await readBody(req)) as {
+          playerId?: string;
+          provider?: ProviderCode;
+          gameId?: string;
+          currency?: Currency;
+          lobbyUrl?: string;
+        };
+        if (!body.playerId || !body.provider || !body.gameId) {
+          return sendJson(res, 400, { error: "MISSING_FIELDS" });
+        }
+        const session = aggregator.launchGame({
+          playerId: body.playerId,
+          provider: body.provider,
+          gameId: body.gameId,
+          currency: body.currency ?? "TRY",
+          lobbyUrl: body.lobbyUrl ?? "https://mehmethilmiozkan.com/tr/hizmetler/casino-platformu-yazilimi",
+          signingSecret: secret,
+        });
+        return sendJson(res, 200, { ok: true, session });
+      } catch {
+        return sendJson(res, 400, { error: "INVALID_JSON" });
+      }
+    }
+
+    if (method === "POST" && path === "/api/v1/callbacks/seamless") {
+      const raw = await readBody(req);
+      const sigCheck = verifyHmacSignature({
+        payload: raw,
+        signature: req.headers["x-signature"] as string | undefined,
+        timestampHeader: req.headers["x-timestamp"] as string | undefined,
+        secret,
+      });
+      if (!sigCheck.ok) {
+        return sendJson(res, 401, { ok: false, error: sigCheck.reason });
+      }
+      try {
+        const tx = JSON.parse(raw) as SeamlessTransactionRequest;
+        const result = ledger.processSeamless(tx);
+        return sendJson(res, result.ok ? 200 : 422, result);
+      } catch {
+        return sendJson(res, 400, { ok: false, error: "INVALID_JSON" });
+      }
+    }
+
+    if (method === "POST" && path === "/api/v1/sportsbook/bets") {
+      try {
+        const body = JSON.parse(await readBody(req)) as {
+          playerId?: string;
+          stakeCents?: number;
+          currency?: Currency;
+          selections?: OddsSelection[];
+        };
+        if (!body.playerId || typeof body.stakeCents !== "number" || !Array.isArray(body.selections)) {
+          return sendJson(res, 400, { error: "MISSING_FIELDS" });
+        }
+        const result = sportsbook.placeBet({
+          playerId: body.playerId,
+          stakeCents: body.stakeCents,
+          currency: body.currency ?? "TRY",
+          selections: body.selections,
+        });
+        return sendJson(res, result.ok ? 200 : 422, result);
+      } catch {
+        return sendJson(res, 400, { error: "INVALID_JSON" });
+      }
+    }
+
+    if (method === "POST" && path === "/api/v1/sportsbook/settle") {
+      try {
+        const body = JSON.parse(await readBody(req)) as {
+          betId?: string;
+          outcome?: "WON" | "LOST" | "VOID";
+        };
+        if (!body.betId || !body.outcome) {
+          return sendJson(res, 400, { error: "MISSING_FIELDS" });
+        }
+        const result = sportsbook.settleBet(body.betId, body.outcome);
+        return sendJson(res, result.ok ? 200 : 422, result);
+      } catch {
+        return sendJson(res, 400, { error: "INVALID_JSON" });
+      }
+    }
+
+    return sendJson(res, 404, { error: "NOT_FOUND" });
+  });
+
+  return { server, ledger, aggregator, sportsbook };
+}
+
+const isMain = process.argv[1]?.endsWith("server.js") || process.argv[1]?.endsWith("server.ts");
+if (isMain) {
+  const port = Number(process.env.PORT ?? 4200);
+  const { server } = createAppServer();
+  server.listen(port, () => {
+    console.log(`iGaming Casino Core API listening on http://127.0.0.1:${port}`);
+  });
+}
