@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { loadJsonSnapshot, saveJsonSnapshotAtomic } from "../storage/snapshot-store.js";
 import type {
   Currency,
   LedgerEntry,
@@ -13,11 +14,40 @@ interface PlayerWallet {
   balanceCents: number;
 }
 
+interface PersistedLedgerState {
+  wallets: [string, PlayerWallet][];
+  entries: LedgerEntry[];
+  processedTx: [string, SeamlessTransactionResult][];
+  roundBets: [string, { playerId: string; amountCents: number; rolledBack: boolean }][];
+}
+
 export class WalletLedgerEngine {
   private readonly wallets = new Map<string, PlayerWallet>();
   private readonly entries: LedgerEntry[] = [];
   private readonly processedTx = new Map<string, SeamlessTransactionResult>();
   private readonly roundBets = new Map<string, { playerId: string; amountCents: number; rolledBack: boolean }>();
+
+  constructor(private readonly snapshotPath?: string) {
+    if (snapshotPath) {
+      const saved = loadJsonSnapshot<PersistedLedgerState>(snapshotPath);
+      if (saved) {
+        for (const [k, v] of saved.wallets ?? []) this.wallets.set(k, v);
+        for (const e of saved.entries ?? []) this.entries.push(e);
+        for (const [k, v] of saved.processedTx ?? []) this.processedTx.set(k, v);
+        for (const [k, v] of saved.roundBets ?? []) this.roundBets.set(k, v);
+      }
+    }
+  }
+
+  private persist(): void {
+    if (!this.snapshotPath) return;
+    saveJsonSnapshotAtomic(this.snapshotPath, {
+      wallets: [...this.wallets.entries()],
+      entries: this.entries,
+      processedTx: [...this.processedTx.entries()],
+      roundBets: [...this.roundBets.entries()],
+    } satisfies PersistedLedgerState);
+  }
 
   public ensureWallet(playerId: string, currency: Currency = "TRY", initialCents = 0): PlayerWallet {
     const existing = this.wallets.get(playerId);
@@ -259,5 +289,6 @@ export class WalletLedgerEngine {
       id: randomUUID(),
       createdAt: new Date().toISOString(),
     });
+    this.persist();
   }
 }

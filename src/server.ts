@@ -27,9 +27,9 @@ async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-export function createAppServer(options?: { webhookSecret?: string }) {
+export function createAppServer(options?: { webhookSecret?: string; dataFilePath?: string }) {
   const secret = options?.webhookSecret ?? process.env.WEBHOOK_SECRET ?? "dev_secret_change_in_prod";
-  const ledger = new WalletLedgerEngine();
+  const ledger = new WalletLedgerEngine(options?.dataFilePath);
   const aggregator = new GameAggregator();
   const sportsbook = new SportsbookRiskEngine(ledger);
   const bonusEngine = new BonusWageringEngine();
@@ -54,6 +54,23 @@ export function createAppServer(options?: { webhookSecret?: string }) {
 
     if (method === "GET" && path === "/health") {
       return sendJson(res, 200, { ok: true, service: "igaming-casino-core" });
+    }
+
+    if (method === "GET" && path === "/api/v1/stream/odds") {
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      });
+      const tick = {
+        matchId: "SL-2026-1",
+        home: 1.85,
+        draw: 3.4,
+        away: 4.2,
+        ts: new Date().toISOString(),
+      };
+      res.write(`event: odds\ndata: ${JSON.stringify(tick)}\n\n`);
+      return res.end();
     }
 
     if (method === "GET" && path === "/openapi.json") {

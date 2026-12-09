@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { signPayload, verifyHmacSignature } from "../dist/security/hmac.js";
 import { WalletLedgerEngine } from "../dist/ledger/wallet-engine.js";
 import { SportsbookRiskEngine } from "../dist/sportsbook/risk-engine.js";
@@ -185,6 +188,32 @@ test("HTTP server handles health, signed seamless callbacks, and rejects unsigne
     assert.equal(grant.requiredTurnoverCents, 25000);
     bonus.recordWager("player_demo_1", 25000);
     assert.equal(bonus.getPlayerBonuses("player_demo_1")[0].status, "COMPLETED");
+
+    const oddsStream = await fetch(`${base}/api/v1/stream/odds`);
+    assert.equal(oddsStream.status, 200);
+    assert.ok((await oddsStream.text()).includes("event: odds"));
+
+    const tmpDir = mkdtempSync(join(tmpdir(), "igaming-persist-"));
+    try {
+      const snap = join(tmpDir, "ledger.json");
+      const l1 = new WalletLedgerEngine(snap);
+      l1.ensureWallet("persisted_user", "TRY", 50_000);
+      l1.processSeamless({
+        transactionId: "p_tx_1",
+        roundId: "p_rnd_1",
+        playerId: "persisted_user",
+        provider: "bgaming",
+        gameId: "bg_aztec_megaways",
+        action: "bet",
+        amountCents: 10_000,
+        currency: "TRY",
+      });
+      const l2 = new WalletLedgerEngine(snap);
+      assert.equal(l2.getBalance("persisted_user").balanceCents, 40_000);
+      assert.equal(l2.getLedger("persisted_user").length, 2);
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
 
     const payload = JSON.stringify({
       transactionId: "http_tx_1",
