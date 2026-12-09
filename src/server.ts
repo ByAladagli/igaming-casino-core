@@ -5,6 +5,8 @@ import { verifyHmacSignature } from "./security/hmac.js";
 import { WalletLedgerEngine } from "./ledger/wallet-engine.js";
 import { CATALOG, GameAggregator } from "./providers/aggregator.js";
 import { SportsbookRiskEngine } from "./sportsbook/risk-engine.js";
+import { simulateSlotSpins } from "./math/rtp-simulator.js";
+import { buildOpenApiSpec } from "./openapi.js";
 import type { Currency, OddsSelection, ProviderCode, SeamlessTransactionRequest } from "./types.js";
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -50,6 +52,20 @@ export function createAppServer(options?: { webhookSecret?: string }) {
 
     if (method === "GET" && path === "/health") {
       return sendJson(res, 200, { ok: true, service: "igaming-casino-core" });
+    }
+
+    if (method === "GET" && path === "/openapi.json") {
+      return sendJson(res, 200, buildOpenApiSpec());
+    }
+
+    if (method === "POST" && path === "/api/v1/math/simulate") {
+      try {
+        const body = JSON.parse(await readBody(req)) as { spins?: number; betPerSpinCents?: number };
+        const result = simulateSlotSpins(body.spins ?? 10_000, body.betPerSpinCents ?? 100);
+        return sendJson(res, 200, { ok: true, result });
+      } catch (e) {
+        return sendJson(res, 400, { ok: false, error: (e as Error).message });
+      }
     }
 
     if (method === "GET" && path === "/api/v1/catalog") {

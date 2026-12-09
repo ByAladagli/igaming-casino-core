@@ -162,6 +162,19 @@ test("HTTP server handles health, signed seamless callbacks, and rejects unsigne
     const health = await fetch(`${base}/health`).then((r) => r.json() as Promise<{ ok: boolean }>);
     assert.equal(health.ok, true);
 
+    const spec = await fetch(`${base}/openapi.json`).then((r) => r.json() as Promise<{ openapi: string; paths: Record<string, unknown> }>);
+    assert.equal(spec.openapi, "3.0.3");
+    assert.ok("/api/v1/math/simulate" in spec.paths);
+
+    const sim = await fetch(`${base}/api/v1/math/simulate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ spins: 2000, betPerSpinCents: 100 }),
+    }).then((r) => r.json() as Promise<{ ok: boolean; result: { spins: number; observedRtpPercent: number } }>);
+    assert.equal(sim.ok, true);
+    assert.equal(sim.result.spins, 2000);
+    assert.ok(sim.result.observedRtpPercent > 20 && sim.result.observedRtpPercent < 250);
+
     const payload = JSON.stringify({
       transactionId: "http_tx_1",
       roundId: "http_rnd_1",
