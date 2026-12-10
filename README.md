@@ -7,6 +7,17 @@ Production-grade **TypeScript B2B iGaming, Casino & Sportsbook Core Engine** fea
 
 ---
 
+## Bahis sitesi, bet sitesi veya online kumarhane yazılımı
+
+Bahis sitesi yaptırma ya da bet sitesi yaptırma aşamasındaysanız, bu depo yazılımın arka planda çalışan bölümünü gösterir: hesabın bakiyesini tutar, bahis işlemlerini kaydeder ve aynı işlemin iki kez işlenmesini önler. Burada bahis oynanmaz; bu, hazır bir canlı site değil, B2B yazılım çekirdeğidir.
+
+- **Spor bahis sitesi:** [Bahis ve bet sitesi yazılımı](https://mehmethilmiozkan.com/tr/hizmetler/bahis-platformu-yazilimi)
+- **Online kumarhane (casino):** [Casino sitesi yazılımı](https://mehmethilmiozkan.com/tr/hizmetler/casino-platformu-yazilimi)
+
+Canlı kullanım yalnızca ilgili yetki ve lisansları olan işletmeler içindir. Bu depo lisans, oyun sağlayıcısı hesabı veya ödeme hesabı sağlamaz.
+
+---
+
 ## Architecture Flow (Seamless Wallet & Sportsbook)
 
 ```mermaid
